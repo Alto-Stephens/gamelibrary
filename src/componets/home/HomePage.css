@@ -125,22 +125,6 @@
   font: 8px "Press Start 2P", monospace;
 }
 
-.home-featured__filter {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  width: min(100%, 300px);
-  margin: 0 0 16px;
-  color: var(--home-blue);
-  font: 8px/1.6 "Press Start 2P", monospace;
-  letter-spacing: 0.04em;
-}
-
-.home-featured__select {
-  color: var(--home-text);
-  font: 14px "Roboto", Arial, sans-serif;
-}
-
 .home-slideshow {
   max-width: 840px;
   margin: 0 auto;
@@ -336,6 +320,10 @@
   color: var(--home-muted);
   font-size: 14px;
   line-height: 1.7;
+}
+
+.home-contact > a {
+  margin-top: 0;
 }
 
 .home-footer {

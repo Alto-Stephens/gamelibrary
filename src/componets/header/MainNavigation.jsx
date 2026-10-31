@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import "./MainNavigation.css";
 
 const home = "https://alto-stephens.github.io/gamelibrary/";
@@ -13,53 +12,19 @@ const navigationItems = [
     { label: "Contact", href: `${project}index.html#contact` }
 ];
 
-const MainNavigation = () => {
-    const [menuOpen, setMenuOpen] = useState(false);
-
-    useEffect(() => {
-        if (!menuOpen) return undefined;
-
-        const closeOnEscape = (event) => {
-            if (event.key === "Escape") setMenuOpen(false);
-        };
-
-        window.addEventListener("keydown", closeOnEscape);
-        return () => window.removeEventListener("keydown", closeOnEscape);
-    }, [menuOpen]);
-
-    return (
-        <div className="navigation-menu">
-            <button
-                className="navigation-menu__toggle"
-                type="button"
-                aria-expanded={menuOpen}
-                aria-controls="main-navigation"
-                aria-label={menuOpen ? "Close navigation" : "Open navigation"}
-                onClick={() => setMenuOpen((open) => !open)}
+const MainNavigation = () => (
+    <nav className="main-navigation" aria-label="Main navigation">
+        {navigationItems.map(({ label, href, current }) => (
+            <a
+                className={`main-navigation__link${current ? " main-navigation__link--current" : ""}`}
+                href={href}
+                aria-current={current ? "page" : undefined}
+                key={label}
             >
-                <span />
-                <span />
-                <span />
-            </button>
-            <nav
-                className={`main-navigation${menuOpen ? " main-navigation--open" : ""}`}
-                id="main-navigation"
-                aria-label="Main navigation"
-            >
-                {navigationItems.map(({ label, href, current }) => (
-                    <a
-                        className={`main-navigation__link${current ? " main-navigation__link--current" : ""}`}
-                        href={href}
-                        aria-current={current ? "page" : undefined}
-                        key={label}
-                        onClick={() => setMenuOpen(false)}
-                    >
-                        {label}
-                    </a>
-                ))}
-            </nav>
-        </div>
-    );
-};
+                {label}
+            </a>
+        ))}
+    </nav>
+);
 
 export default MainNavigation;

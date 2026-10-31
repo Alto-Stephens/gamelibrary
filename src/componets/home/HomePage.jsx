@@ -1,4 +1,9 @@
 import { useState } from "react";
+import { Toaster } from "react-hot-toast";
+import { Tooltip } from "react-tooltip";
+import "react-tooltip/dist/react-tooltip.css";
+import ArcadeVideo from "./ArcadeVideo";
+import ContactForm from "./ContactForm";
 import "./HomePage.css";
 
 const imageRoot = "https://alto-stephens.github.io/csce242/projects/part7/images";
@@ -18,6 +23,7 @@ const featuredGames = [
     image: "pacman.jpg",
     description:
       "The most iconic arcade game ever created. Guide Pac-Man through a maze of dots while dodging hordes of ghosts.",
+    fact: "Created by Toru Iwatani and released in Japan in 1980.",
   },
   {
     name: "SPACE INVADERS",
@@ -25,6 +31,7 @@ const featuredGames = [
     image: "invaders.jpg",
     description:
       "The game that launched the golden age of arcade gaming. Defend Earth from relentless alien formations.",
+    fact: "Its 1978 release helped launch the golden age of arcade games.",
   },
   {
     name: "DONKEY KONG",
@@ -32,6 +39,7 @@ const featuredGames = [
     image: "dk.jpg",
     description:
       "Mario's debut. Climb ladders, dodge barrels, and rescue Pauline from the towering ape.",
+    fact: "Donkey Kong introduced the character later known as Mario.",
   },
 ];
 
@@ -46,7 +54,7 @@ function FeaturedSlideshow() {
     <section className="home-gallery" aria-label="Featured arcade games">
       <div className="home-section-heading">
         <h2>GAMES TO DISCOVER</h2>
-        <span aria-live="polite">
+        <span aria-live="polite" aria-atomic="true">
           {String(activeIndex + 1).padStart(2, "0")} /{" "}
           {String(slides.length).padStart(2, "0")}
         </span>
@@ -83,7 +91,13 @@ function FeaturedGameCard({ game }) {
       style={{ "--game-image": `url("${imageRoot}/${game.image}")` }}
     >
       <div className="home-game-card-heading">
-        <h3>{game.name}</h3>
+        <h3
+          data-tooltip-id="game-facts"
+          data-tooltip-content={game.fact}
+          tabIndex={0}
+        >
+          {game.name}
+        </h3>
         <span>RELEASED: {game.year}</span>
       </div>
       <p>{game.description}</p>
@@ -140,6 +154,7 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+      <Tooltip id="game-facts" place="top" />
 
       <a
         className="home-banner"
@@ -154,6 +169,8 @@ export default function HomePage() {
         <span>STEP INSIDE THE ARCADE</span>
       </a>
 
+      <ArcadeVideo />
+
       <section className="home-contact" id="contact">
         <p className="home-eyebrow">KEEP THE CLASSICS ALIVE</p>
         <h2>CONTACT US</h2>
@@ -161,10 +178,19 @@ export default function HomePage() {
           Have a favorite classic, a question, or an idea? Get in touch and
           explore the games that started it all.
         </p>
-        <a href="https://alto-stephens.github.io/csce242/projects/part7/index.html#contact">
-          GET IN TOUCH
-        </a>
+        <ContactForm />
       </section>
+
+      <Toaster
+        position="bottom-right"
+        toastOptions={{
+          style: {
+            background: "#1d0d26",
+            border: "1px solid rgba(255, 104, 219, 0.45)",
+            color: "#fff0ff",
+          },
+        }}
+      />
 
       <footer className="home-footer">
         <span>MIDNIGHT ARCADE</span>

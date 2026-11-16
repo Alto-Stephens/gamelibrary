@@ -1,4 +1,5 @@
 import { useState } from "react";
+import GamesCatalog from "./GamesCatalog";
 import "./HomePage.css";
 
 const imageRoot = "https://alto-stephens.github.io/csce242/projects/part7/images";
@@ -129,6 +130,8 @@ export default function HomePage() {
       </nav>
 
       <FeaturedSlideshow />
+
+      <GamesCatalog />
 
       <section className="home-featured">
         <div className="home-section-heading">

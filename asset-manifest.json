@@ -1,13 +1,13 @@
 {
   "files": {
-    "main.css": "/gamelibrary/static/css/main.0d5035b1.css",
-    "main.js": "/gamelibrary/static/js/main.e986f7d4.js",
+    "main.css": "/gamelibrary/static/css/main.c61a37ee.css",
+    "main.js": "/gamelibrary/static/js/main.ab9d5cd5.js",
     "index.html": "/gamelibrary/index.html",
-    "main.0d5035b1.css.map": "/gamelibrary/static/css/main.0d5035b1.css.map",
-    "main.e986f7d4.js.map": "/gamelibrary/static/js/main.e986f7d4.js.map"
+    "main.c61a37ee.css.map": "/gamelibrary/static/css/main.c61a37ee.css.map",
+    "main.ab9d5cd5.js.map": "/gamelibrary/static/js/main.ab9d5cd5.js.map"
   },
   "entrypoints": [
-    "static/css/main.0d5035b1.css",
-    "static/js/main.e986f7d4.js"
+    "static/css/main.c61a37ee.css",
+    "static/js/main.ab9d5cd5.js"
   ]
 }

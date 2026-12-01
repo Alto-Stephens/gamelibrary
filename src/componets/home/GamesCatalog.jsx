@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import "./GamesCatalog.css";
 
 const apiUrl = "https://midnightarcade-backend.onrender.com/api/games";
-const imageRoot = "https://alto-stephens.github.io/csce242/projects/part7/images";
 const categories = ["MAZE", "SHOOTER", "PLATFORMER", "FIGHTING", "RACING"];
 const fields = [
   { name: "name", label: "Game title", minLength: 2, maxLength: 50 },
@@ -11,12 +10,6 @@ const fields = [
   { name: "description", label: "Game details", minLength: 10, maxLength: 300 },
   { name: "developer", label: "Developer", minLength: 2, maxLength: 50 },
 ];
-
-function getImageUrl(image) {
-  return /^https?:\/\//i.test(image)
-    ? image
-    : `${imageRoot}/${encodeURIComponent(image)}`;
-}
 
 function validateGame(game) {
   const errors = {};
@@ -141,7 +134,7 @@ function GameFields({ values, fieldErrors, onChange, prefix }) {
 
 export default function GamesCatalog() {
   const [games, setGames] = useState([]);
-  const [activeCategory, setActiveCategory] = useState("ALL");
+  const [managementGameId, setManagementGameId] = useState("");
   const [selectedGame, setSelectedGame] = useState(null);
   const [formValues, setFormValues] = useState({
     name: "",
@@ -161,7 +154,6 @@ export default function GamesCatalog() {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isMutating, setIsMutating] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
   const detailsDialog = useRef(null);
 
   useEffect(() => {
@@ -182,7 +174,7 @@ export default function GamesCatalog() {
         setGames(data);
         setStatus({
           type: "success",
-          message: `${data.length} games loaded from the arcade server.`,
+          message: "Games are ready to manage.",
         });
       } catch (error) {
         if (error.name !== "AbortError") {
@@ -209,10 +201,9 @@ export default function GamesCatalog() {
     }
   }, [selectedGame]);
 
-  const visibleGames =
-    activeCategory === "ALL"
-      ? games
-      : games.filter((game) => game.category === activeCategory);
+  const managementGame = games.find(
+    (game) => String(game.id) === managementGameId,
+  );
 
   function updateField(event) {
     const { name, value } = event.target;
@@ -232,18 +223,18 @@ export default function GamesCatalog() {
     setStatus({ type: "idle", message: "" });
   }
 
-  function startEditing() {
+  function startEditing(game) {
     setEditValues({
-      name: selectedGame.name,
-      image: selectedGame.image,
-      alt: selectedGame.alt,
-      description: selectedGame.description,
-      category: selectedGame.category,
-      year: String(selectedGame.year),
-      developer: selectedGame.developer,
+      name: game.name,
+      image: game.image,
+      alt: game.alt,
+      description: game.description,
+      category: game.category,
+      year: String(game.year),
+      developer: game.developer,
     });
     setEditErrors({});
-    setIsEditing(true);
+    setSelectedGame(game);
     setStatus({ type: "idle", message: "" });
   }
 
@@ -282,9 +273,7 @@ export default function GamesCatalog() {
           currentGame.id === result.game.id ? result.game : currentGame,
         ),
       );
-      setSelectedGame(result.game);
-      setActiveCategory("ALL");
-      setIsEditing(false);
+      setSelectedGame(null);
       setEditValues(null);
       setEditErrors({});
       setStatus({
@@ -301,12 +290,12 @@ export default function GamesCatalog() {
     }
   }
 
-  async function deleteGame() {
+  async function deleteGame(game) {
     setIsMutating(true);
     setStatus({ type: "idle", message: "" });
 
     try {
-      const response = await fetch(`${apiUrl}/${selectedGame.id}`, {
+      const response = await fetch(`${apiUrl}/${game.id}`, {
         method: "DELETE",
       });
       const result = await response.json();
@@ -316,14 +305,14 @@ export default function GamesCatalog() {
       }
 
       setGames((currentGames) =>
-        currentGames.filter((game) => game.id !== selectedGame.id),
+        currentGames.filter((currentGame) => currentGame.id !== game.id),
       );
       setSelectedGame(null);
-      setIsEditing(false);
+      setManagementGameId("");
       setEditValues(null);
       setStatus({
         type: "success",
-        message: `${selectedGame.name} has been deleted.`,
+        message: `${game.name} has been deleted.`,
       });
     } catch (error) {
       setStatus({
@@ -366,7 +355,6 @@ export default function GamesCatalog() {
       }
 
       setGames((currentGames) => [...currentGames, result.game]);
-      setActiveCategory("ALL");
       setFormValues({
         name: "",
         image: "",
@@ -392,69 +380,56 @@ export default function GamesCatalog() {
   }
 
   return (
-    <section className="games-catalog" id="arcade-catalog" aria-labelledby="catalog-title">
-      <div className="catalog-heading">
-        <div>
-          <p className="catalog-eyebrow">THE COMMUNITY COLLECTION</p>
-          <h2 id="catalog-title">ARCADE GAME CATALOG</h2>
-        </div>
-        <span className="catalog-total">{games.length} GAMES</span>
-      </div>
-
+    <section className="games-catalog" id="arcade-catalog" aria-labelledby="add-game-title">
       <p className={`catalog-status catalog-status--${status.type}`} role="status" aria-live="polite">
         {status.message}
       </p>
-
-      <nav className="catalog-filters" aria-label="Filter games by category">
-        {["ALL", ...categories].map((category) => (
-          <button
-            type="button"
-            className={activeCategory === category ? "is-active" : ""}
-            aria-pressed={activeCategory === category}
-            key={category}
-            onClick={() => setActiveCategory(category)}
-          >
-            {category}
-          </button>
-        ))}
-      </nav>
-
-      <div className="catalog-grid" aria-busy={status.type === "loading"}>
-        {visibleGames.map((game) => (
-          <button
-            className="catalog-game"
-            type="button"
-            key={game.id}
-            onClick={() => {
-              setSelectedGame(game);
-              setIsEditing(false);
-              setStatus({ type: "idle", message: "" });
-            }}
-            aria-label={`View details for ${game.name}`}
-          >
-            <img src={getImageUrl(game.image)} alt="" loading="lazy" />
-            <span className="catalog-game__body">
-              <span className="catalog-game__category">{game.category}</span>
-              <strong>{game.name}</strong>
-              <span>{game.year} · {game.developer}</span>
-              <span className="catalog-game__prompt">VIEW GAME DETAILS ↗</span>
-            </span>
-          </button>
-        ))}
-        {status.type === "success" && visibleGames.length === 0 && (
-          <p className="catalog-empty">No games in this category yet.</p>
-        )}
-      </div>
 
       <section className="catalog-form-panel" aria-labelledby="add-game-title">
         <div className="catalog-form-intro">
           <p className="catalog-eyebrow">ADD TO THE HIGH-SCORE LIST</p>
           <h3 id="add-game-title">SHARE A CLASSIC</h3>
           <p>
-            Submit a favorite and it will appear in the catalog as soon as the
-            server accepts it.
+            Submit a favorite to add it to the arcade collection.
           </p>
         </div>
+        {games.length > 0 && (
+          <div className="catalog-manage">
+            <label className="catalog-field" htmlFor="manage-game">
+              <span>Edit or delete an existing game</span>
+              <select
+                id="manage-game"
+                value={managementGameId}
+                onChange={(event) => setManagementGameId(event.target.value)}
+              >
+                <option value="">Choose a game</option>
+                {games.map((game) => (
+                  <option value={game.id} key={game.id}>
+                    {game.name} ({game.year})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="catalog-manage__actions">
+              <button
+                className="game-action"
+                type="button"
+                onClick={() => startEditing(managementGame)}
+                disabled={!managementGame || isMutating}
+              >
+                EDIT GAME
+              </button>
+              <button
+                className="game-action game-action--delete"
+                type="button"
+                onClick={() => deleteGame(managementGame)}
+                disabled={!managementGame || isMutating}
+              >
+                {isMutating ? "PLEASE WAIT..." : "DELETE GAME"}
+              </button>
+            </div>
+          </div>
+        )}
         <form className="catalog-form" onSubmit={submitGame} noValidate>
           <GameFields
             values={formValues}
@@ -473,10 +448,7 @@ export default function GamesCatalog() {
         ref={detailsDialog}
         aria-labelledby="game-details-title"
         onCancel={() => setSelectedGame(null)}
-        onClose={() => {
-          setSelectedGame(null);
-          setIsEditing(false);
-        }}
+        onClose={() => setSelectedGame(null)}
       >
         {selectedGame && (
           <>
@@ -496,64 +468,29 @@ export default function GamesCatalog() {
                 {status.message}
               </p>
             )}
-            {isEditing ? (
-              <>
-                <p className="catalog-eyebrow">EDIT THE COLLECTION</p>
-                <h2 id="game-details-title">EDIT GAME</h2>
-                <form className="catalog-form game-edit-form" onSubmit={submitEdit} noValidate>
-                  <GameFields
-                    values={editValues}
-                    fieldErrors={editErrors}
-                    onChange={updateEditField}
-                    prefix="edit"
-                  />
-                  <div className="game-details__actions">
-                    <button className="catalog-submit" type="submit" disabled={isMutating}>
-                      {isMutating ? "SAVING..." : "SAVE CHANGES"}
-                    </button>
-                    <button
-                      className="game-action game-action--secondary"
-                      type="button"
-                      onClick={() => setIsEditing(false)}
-                      disabled={isMutating}
-                    >
-                      CANCEL
-                    </button>
-                  </div>
-                </form>
-              </>
-            ) : (
-              <>
-                <img src={getImageUrl(selectedGame.image)} alt={selectedGame.alt} />
-                <p className="catalog-eyebrow">
-                  {selectedGame.category} · {selectedGame.year}
-                </p>
-                <h2 id="game-details-title">{selectedGame.name}</h2>
-                <p>{selectedGame.description}</p>
-                <dl>
-                  <dt>Developer</dt>
-                  <dd>{selectedGame.developer}</dd>
-                </dl>
-                <div className="game-details__actions">
-                  <button
-                    className="game-action"
-                    type="button"
-                    onClick={startEditing}
-                    disabled={isMutating}
-                  >
-                    EDIT GAME
-                  </button>
-                  <button
-                    className="game-action game-action--delete"
-                    type="button"
-                    onClick={deleteGame}
-                    disabled={isMutating}
-                  >
-                    {isMutating ? "PLEASE WAIT..." : "DELETE GAME"}
-                  </button>
-                </div>
-              </>
-            )}
+            <p className="catalog-eyebrow">EDIT THE COLLECTION</p>
+            <h2 id="game-details-title">EDIT GAME</h2>
+            <form className="catalog-form game-edit-form" onSubmit={submitEdit} noValidate>
+              <GameFields
+                values={editValues}
+                fieldErrors={editErrors}
+                onChange={updateEditField}
+                prefix="edit"
+              />
+              <div className="game-details__actions">
+                <button className="catalog-submit" type="submit" disabled={isMutating}>
+                  {isMutating ? "SAVING..." : "SAVE CHANGES"}
+                </button>
+                <button
+                  className="game-action game-action--secondary"
+                  type="button"
+                  onClick={() => setSelectedGame(null)}
+                  disabled={isMutating}
+                >
+                  CANCEL
+                </button>
+              </div>
+            </form>
           </>
         )}
       </dialog>

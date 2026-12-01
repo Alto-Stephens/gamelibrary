@@ -42,6 +42,103 @@ function validateGame(game) {
   return errors;
 }
 
+function normalizeGame(formValues) {
+  return {
+    ...formValues,
+    name: formValues.name.trim(),
+    image: formValues.image.trim(),
+    alt: formValues.alt.trim(),
+    description: formValues.description.trim(),
+    developer: formValues.developer.trim(),
+    year: Number(formValues.year),
+  };
+}
+
+function GameFields({ values, fieldErrors, onChange, prefix }) {
+  const fieldLabels = {
+    category: "Category",
+    year: "Release year",
+  };
+
+  function renderField(name) {
+    const field = fields.find((item) => item.name === name);
+    const label = field ? field.label : fieldLabels[name];
+    const id = `${prefix}-${name}`;
+    const errorId = `${prefix}-error-${name}`;
+    const error = fieldErrors[name];
+    let control;
+
+    if (name === "category") {
+      control = (
+        <select id={id} name={name} value={values[name]} onChange={onChange} required>
+          {categories.map((category) => (
+            <option key={category}>{category}</option>
+          ))}
+        </select>
+      );
+    } else if (name === "description") {
+      control = (
+        <textarea
+          id={id}
+          name={name}
+          value={values[name]}
+          onChange={onChange}
+          maxLength="300"
+          rows="3"
+          required
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
+        />
+      );
+    } else {
+      control = (
+        <input
+          id={id}
+          name={name}
+          type={name === "year" ? "number" : "text"}
+          value={values[name]}
+          onChange={onChange}
+          maxLength={name === "image" ? 250 : field?.maxLength}
+          min={name === "year" ? 1970 : undefined}
+          max={name === "year" ? new Date().getFullYear() : undefined}
+          step={name === "year" ? 1 : undefined}
+          required
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
+        />
+      );
+    }
+
+    return (
+      <label className={`catalog-field catalog-field--${name}`} htmlFor={id} key={name}>
+        <span>{label}</span>
+        {control}
+        {error && (
+          <span className="catalog-field-error" id={errorId}>
+            {error}
+          </span>
+        )}
+      </label>
+    );
+  }
+
+  return (
+    <>
+      <div className="catalog-field-row">
+        {renderField("name")}
+        {renderField("image")}
+      </div>
+      {renderField("alt")}
+      {renderField("description")}
+      <div className="catalog-field-row">
+        {renderField("category")}
+        {renderField("year")}
+      </div>
+      {renderField("developer")}
+    </>
+  );
+}
+
 export default function GamesCatalog() {
   const [games, setGames] = useState([]);
   const [activeCategory, setActiveCategory] = useState("ALL");
@@ -56,11 +153,15 @@ export default function GamesCatalog() {
     developer: "",
   });
   const [fieldErrors, setFieldErrors] = useState({});
+  const [editValues, setEditValues] = useState(null);
+  const [editErrors, setEditErrors] = useState({});
   const [status, setStatus] = useState({
     type: "loading",
     message: "Loading the arcade collection...",
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isMutating, setIsMutating] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
   const detailsDialog = useRef(null);
 
   useEffect(() => {
@@ -124,17 +225,119 @@ export default function GamesCatalog() {
     );
   }
 
+  function updateEditField(event) {
+    const { name, value } = event.target;
+    setEditValues((current) => ({ ...current, [name]: value }));
+    setEditErrors((current) => ({ ...current, [name]: "" }));
+    setStatus({ type: "idle", message: "" });
+  }
+
+  function startEditing() {
+    setEditValues({
+      name: selectedGame.name,
+      image: selectedGame.image,
+      alt: selectedGame.alt,
+      description: selectedGame.description,
+      category: selectedGame.category,
+      year: String(selectedGame.year),
+      developer: selectedGame.developer,
+    });
+    setEditErrors({});
+    setIsEditing(true);
+    setStatus({ type: "idle", message: "" });
+  }
+
+  async function submitEdit(event) {
+    event.preventDefault();
+    const game = normalizeGame(editValues);
+    const errors = validateGame(game);
+    setEditErrors(errors);
+
+    if (Object.keys(errors).length > 0) {
+      setStatus({
+        type: "error",
+        message: "Check the highlighted fields before saving this game.",
+      });
+      return;
+    }
+
+    setIsMutating(true);
+    setStatus({ type: "idle", message: "" });
+
+    try {
+      const response = await fetch(`${apiUrl}/${selectedGame.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(game),
+      });
+      const result = await response.json();
+
+      if (!response.ok || !result.success || !result.game) {
+        const message = result.details?.join(" ") || result.error;
+        throw new Error(message || `The arcade server returned ${response.status}.`);
+      }
+
+      setGames((currentGames) =>
+        currentGames.map((currentGame) =>
+          currentGame.id === result.game.id ? result.game : currentGame,
+        ),
+      );
+      setSelectedGame(result.game);
+      setActiveCategory("ALL");
+      setIsEditing(false);
+      setEditValues(null);
+      setEditErrors({});
+      setStatus({
+        type: "success",
+        message: `${result.game.name} has been updated.`,
+      });
+    } catch (error) {
+      setStatus({
+        type: "error",
+        message: error.message || "The game could not be updated.",
+      });
+    } finally {
+      setIsMutating(false);
+    }
+  }
+
+  async function deleteGame() {
+    setIsMutating(true);
+    setStatus({ type: "idle", message: "" });
+
+    try {
+      const response = await fetch(`${apiUrl}/${selectedGame.id}`, {
+        method: "DELETE",
+      });
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || `The arcade server returned ${response.status}.`);
+      }
+
+      setGames((currentGames) =>
+        currentGames.filter((game) => game.id !== selectedGame.id),
+      );
+      setSelectedGame(null);
+      setIsEditing(false);
+      setEditValues(null);
+      setStatus({
+        type: "success",
+        message: `${selectedGame.name} has been deleted.`,
+      });
+    } catch (error) {
+      setStatus({
+        type: "error",
+        message: error.message || "The game could not be deleted.",
+      });
+    } finally {
+      setIsMutating(false);
+    }
+  }
+
   async function submitGame(event) {
     event.preventDefault();
-    const game = {
-      ...formValues,
-      name: formValues.name.trim(),
-      image: formValues.image.trim(),
-      alt: formValues.alt.trim(),
-      description: formValues.description.trim(),
-      developer: formValues.developer.trim(),
-      year: Number(formValues.year),
-    };
+    const game = normalizeGame(formValues);
     const errors = validateGame(game);
     setFieldErrors(errors);
 
@@ -222,7 +425,11 @@ export default function GamesCatalog() {
             className="catalog-game"
             type="button"
             key={game.id}
-            onClick={() => setSelectedGame(game)}
+            onClick={() => {
+              setSelectedGame(game);
+              setIsEditing(false);
+              setStatus({ type: "idle", message: "" });
+            }}
             aria-label={`View details for ${game.name}`}
           >
             <img src={getImageUrl(game.image)} alt="" loading="lazy" />
@@ -249,121 +456,12 @@ export default function GamesCatalog() {
           </p>
         </div>
         <form className="catalog-form" onSubmit={submitGame} noValidate>
-          {fields.slice(0, 2).map(({ name, label }) => (
-            <label className="catalog-field" htmlFor={`game-${name}`} key={name}>
-              <span>{label}</span>
-              <input
-                id={`game-${name}`}
-                name={name}
-                value={formValues[name]}
-                onChange={updateField}
-                maxLength={name === "image" ? 250 : 50}
-                required
-                aria-invalid={Boolean(fieldErrors[name])}
-                aria-describedby={fieldErrors[name] ? `error-${name}` : undefined}
-              />
-              {fieldErrors[name] && (
-                <span className="catalog-field-error" id={`error-${name}`}>
-                  {fieldErrors[name]}
-                </span>
-              )}
-            </label>
-          ))}
-          <label className="catalog-field" htmlFor="game-alt">
-            <span>Image description</span>
-            <input
-              id="game-alt"
-              name="alt"
-              value={formValues.alt}
-              onChange={updateField}
-              maxLength="120"
-              required
-              aria-invalid={Boolean(fieldErrors.alt)}
-              aria-describedby={fieldErrors.alt ? "error-alt" : undefined}
-            />
-            {fieldErrors.alt && (
-              <span className="catalog-field-error" id="error-alt">
-                {fieldErrors.alt}
-              </span>
-            )}
-          </label>
-          <label className="catalog-field" htmlFor="game-description">
-            <span>Game details</span>
-            <textarea
-              id="game-description"
-              name="description"
-              value={formValues.description}
-              onChange={updateField}
-              maxLength="300"
-              rows="3"
-              required
-              aria-invalid={Boolean(fieldErrors.description)}
-              aria-describedby={
-                fieldErrors.description ? "error-description" : undefined
-              }
-            />
-            {fieldErrors.description && (
-              <span className="catalog-field-error" id="error-description">
-                {fieldErrors.description}
-              </span>
-            )}
-          </label>
-          <div className="catalog-field-row">
-            <label className="catalog-field" htmlFor="game-category">
-              <span>Category</span>
-              <select
-                id="game-category"
-                name="category"
-                value={formValues.category}
-                onChange={updateField}
-              >
-                {categories.map((category) => (
-                  <option key={category}>{category}</option>
-                ))}
-              </select>
-            </label>
-            <label className="catalog-field" htmlFor="game-year">
-              <span>Release year</span>
-              <input
-                id="game-year"
-                name="year"
-                type="number"
-                min="1970"
-                max={new Date().getFullYear()}
-                step="1"
-                value={formValues.year}
-                onChange={updateField}
-                required
-                aria-invalid={Boolean(fieldErrors.year)}
-                aria-describedby={fieldErrors.year ? "error-year" : undefined}
-              />
-              {fieldErrors.year && (
-                <span className="catalog-field-error" id="error-year">
-                  {fieldErrors.year}
-                </span>
-              )}
-            </label>
-          </div>
-          <label className="catalog-field" htmlFor="game-developer">
-            <span>Developer</span>
-            <input
-              id="game-developer"
-              name="developer"
-              value={formValues.developer}
-              onChange={updateField}
-              maxLength="50"
-              required
-              aria-invalid={Boolean(fieldErrors.developer)}
-              aria-describedby={
-                fieldErrors.developer ? "error-developer" : undefined
-              }
-            />
-            {fieldErrors.developer && (
-              <span className="catalog-field-error" id="error-developer">
-                {fieldErrors.developer}
-              </span>
-            )}
-          </label>
+          <GameFields
+            values={formValues}
+            fieldErrors={fieldErrors}
+            onChange={updateField}
+            prefix="game"
+          />
           <button className="catalog-submit" type="submit" disabled={isSubmitting}>
             {isSubmitting ? "ADDING GAME..." : "ADD GAME TO THE ARCADE"}
           </button>
@@ -375,7 +473,10 @@ export default function GamesCatalog() {
         ref={detailsDialog}
         aria-labelledby="game-details-title"
         onCancel={() => setSelectedGame(null)}
-        onClose={() => setSelectedGame(null)}
+        onClose={() => {
+          setSelectedGame(null);
+          setIsEditing(false);
+        }}
       >
         {selectedGame && (
           <>
@@ -387,16 +488,72 @@ export default function GamesCatalog() {
             >
               ×
             </button>
-            <img src={getImageUrl(selectedGame.image)} alt={selectedGame.alt} />
-            <p className="catalog-eyebrow">
-              {selectedGame.category} · {selectedGame.year}
-            </p>
-            <h2 id="game-details-title">{selectedGame.name}</h2>
-            <p>{selectedGame.description}</p>
-            <dl>
-              <dt>Developer</dt>
-              <dd>{selectedGame.developer}</dd>
-            </dl>
+            {(status.type === "success" || status.type === "error") && (
+              <p
+                className={`dialog-status dialog-status--${status.type}`}
+                role="status"
+              >
+                {status.message}
+              </p>
+            )}
+            {isEditing ? (
+              <>
+                <p className="catalog-eyebrow">EDIT THE COLLECTION</p>
+                <h2 id="game-details-title">EDIT GAME</h2>
+                <form className="catalog-form game-edit-form" onSubmit={submitEdit} noValidate>
+                  <GameFields
+                    values={editValues}
+                    fieldErrors={editErrors}
+                    onChange={updateEditField}
+                    prefix="edit"
+                  />
+                  <div className="game-details__actions">
+                    <button className="catalog-submit" type="submit" disabled={isMutating}>
+                      {isMutating ? "SAVING..." : "SAVE CHANGES"}
+                    </button>
+                    <button
+                      className="game-action game-action--secondary"
+                      type="button"
+                      onClick={() => setIsEditing(false)}
+                      disabled={isMutating}
+                    >
+                      CANCEL
+                    </button>
+                  </div>
+                </form>
+              </>
+            ) : (
+              <>
+                <img src={getImageUrl(selectedGame.image)} alt={selectedGame.alt} />
+                <p className="catalog-eyebrow">
+                  {selectedGame.category} · {selectedGame.year}
+                </p>
+                <h2 id="game-details-title">{selectedGame.name}</h2>
+                <p>{selectedGame.description}</p>
+                <dl>
+                  <dt>Developer</dt>
+                  <dd>{selectedGame.developer}</dd>
+                </dl>
+                <div className="game-details__actions">
+                  <button
+                    className="game-action"
+                    type="button"
+                    onClick={startEditing}
+                    disabled={isMutating}
+                  >
+                    EDIT GAME
+                  </button>
+                  <button
+                    className="game-action game-action--delete"
+                    type="button"
+                    onClick={deleteGame}
+                    disabled={isMutating}
+                  >
+                    {isMutating ? "PLEASE WAIT..." : "DELETE GAME"}
+                  </button>
+                </div>
+              </>
+            )}
           </>
         )}
       </dialog>

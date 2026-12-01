@@ -186,8 +186,9 @@
   font: 10px "Orbitron", sans-serif;
 }
 
-.catalog-field:nth-child(3),
-.catalog-field:nth-child(4),
+.catalog-field--alt,
+.catalog-field--description,
+.catalog-field--developer,
 .catalog-field-row,
 .catalog-submit {
   grid-column: 1 / -1;
@@ -314,6 +315,57 @@
   margin: 0;
 }
 
+.dialog-status {
+  margin: 52px 24px 0;
+  color: #a7f3c1;
+  font-size: 13px;
+}
+
+.dialog-status--error {
+  color: #ff9aaf;
+}
+
+.game-edit-form {
+  margin: 0 24px 24px;
+}
+
+.game-details__actions {
+  display: flex;
+  gap: 10px;
+  margin: 22px 24px 24px;
+}
+
+.game-details__actions .catalog-submit {
+  flex: 1;
+}
+
+.game-action {
+  min-height: 42px;
+  padding: 10px 14px;
+  border: 1px solid var(--catalog-blue);
+  background: rgba(95, 231, 255, 0.08);
+  color: var(--catalog-blue);
+  font: 8px "Press Start 2P", monospace;
+  cursor: pointer;
+}
+
+.game-action--secondary {
+  border-color: rgba(193, 159, 220, 0.5);
+  background: transparent;
+  color: var(--catalog-muted);
+}
+
+.game-action--delete {
+  border-color: #ff8ea8;
+  background: rgba(255, 142, 168, 0.08);
+  color: #ff9aaf;
+}
+
+.game-action:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
 .game-details__close {
   position: absolute;
   top: 10px;
@@ -370,5 +422,9 @@
 
   .catalog-field-row {
     grid-template-columns: 1fr;
+  }
+
+  .game-details__actions {
+    flex-direction: column;
   }
 }
